@@ -62,7 +62,11 @@ function handle({ method, path, body }) {
     })),
     header: body?.header ?? null,
   };
-  if (path === "/reply") return { success: true, action: body?.send ? "sent" : "draft_saved" };
+  if (path === "/reply") return {
+    success: true, action: body?.send ? "sent" : "draft_saved",
+    // Echo back what the CLI sent, so tests can verify the reply payload
+    cc: body?.cc ?? null, replyAll: body?.replyAll ?? null,
+  };
   if (path === "/forward") return { success: true, action: body?.send ? "sent" : "draft_saved" };
   if (path === "/stats") return { totalAccounts: 1, totalUnread: 5, totalMessages: 100, accounts: [] };
   if (path === "/recent") return { messages: [], total: 0, since: new Date().toISOString() };
@@ -266,6 +270,21 @@ console.log("\n\x1b[1mCLI compose --attach (subprocess vs mock bridge)\x1b[0m");
     test("repeated --header keeps every header (threading)", r4, r =>
       r.ok === true &&
       JSON.stringify(r.data?.header) === JSON.stringify(["In-Reply-To:<mid@host>", "References:<root@host> <mid@host>"]));
+
+    const cliReply = (args) =>
+      new Promise((resolve) => {
+        const child = spawn(process.execPath, [cli, "reply", ...args], {
+          env: { ...process.env, TB_BRIDGE_HOST: "127.0.0.1", TB_BRIDGE_PORT: String(PORT) },
+        });
+        let stdout = "";
+        child.stdout.on("data", d => (stdout += d));
+        child.on("close", code => resolve({ code, stdout }));
+      });
+    const r5 = parse(await cliReply(["7", "--body", "Hi", "--cc", "c@z, d@w"]));
+    test("tb reply --cc passes the Cc to the bridge", r5, r =>
+      r.ok === true && r.data?.cc === "c@z, d@w" && r.data?.replyAll === false);
+    const r6 = parse(await cliReply(["7", "--body", "Hi"]));
+    test("tb reply without --cc sends no Cc", r6, r => r.ok === true && r.data?.cc === null);
 
     const r3 = await cliCompose(["--to", "a@b", "--subject", "T", "--body", "Hi", "--attach", pathMod.join(tmpDir, "nope.pdf")]);
     test("tb compose --attach missing file exits 1", { code: r3.code, err: r3.stderr?.slice(0, 120) },
