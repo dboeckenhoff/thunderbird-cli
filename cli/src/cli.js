@@ -570,6 +570,7 @@ program
   .option("--body <text>", "reply text")
   .option("--body-file <path>", "read reply from file")
   .option("--all", "reply to all")
+  .option("--cc <address>", "add CC recipient(s) to the reply, comma-separated")
   .option("--html", "body is HTML")
   .option("--draft", "save as draft (default)")
   .option("--open", "open compose window")
@@ -587,6 +588,7 @@ program
       body,
       replyAll: opts.all || false,
     };
+    if (opts.cc) payload.cc = opts.cc;
 
     if (opts.send) {
       payload.send = true;

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `tb reply --cc <addresses>` — adds Cc recipients to the reply Thunderbird builds (appended to the Cc a reply-all already carries), so the reply keeps its `In-Reply-To`/`References` threading. Needs the 2.0.5 extension build. Versions: CLI and MCP 1.0.4, extension 2.0.5.
+
+### Known limitation
+- A threaded reply cannot be built as `tb compose --header "In-Reply-To:…"`: Thunderbird's compose API accepts only `X-`/`List-` custom headers and rejects the call (`Invalid custom header: In-Reply-To`). Use `tb reply`.
+
+### Added (1.0.3)
 - `tb compose --attach <file>` (repeatable) and `email_compose` `attachments: [paths]` — outbound attachments. Files are base64-transported through the bridge and added in Thunderbird via `messenger.compose.addAttachment` (needs the 2.0.4 extension build). Max 20 MiB per file; larger files should be shared as a link.
 
 ### Fixed

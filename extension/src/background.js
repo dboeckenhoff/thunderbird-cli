@@ -527,12 +527,21 @@ async function handleRequest({ method, path, body }) {
   // ─── Reply ──────────────────────────────────────────────────────
 
   if (path === "/reply" && method === "POST") {
-    const { messageId, body: replyBody, replyAll = false,
+    const { messageId, body: replyBody, replyAll = false, cc,
             send = false, draft = false, open = false } = body;
     const type = replyAll ? "replyToAll" : "replyToSender";
     const tab = await messenger.compose.beginReply(messageId, type, {
       isPlainText: true, plainTextBody: replyBody,
     });
+    // Added Cc goes onto the reply Thunderbird built, so it keeps its threading
+    // headers; a custom In-Reply-To header on a new message is rejected by the
+    // compose API (only X-/List- headers are allowed).
+    if (cc) {
+      const details = await messenger.compose.getComposeDetails(tab.id);
+      await messenger.compose.setComposeDetails(tab.id, {
+        cc: appendRecipients(details.cc, cc),
+      });
+    }
     if (send) {
       await messenger.compose.sendMessage(tab.id, { mode: "sendNow" });
       return { success: true, action: "sent" };
@@ -876,6 +885,12 @@ function base64ToUint8Array(b64) {
   const out = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
   return out;
+}
+
+// Inlined from extension/src/recipient-utils.js (unit-tested there); keep in sync.
+function appendRecipients(existing, added) {
+  const asList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+  return [...asList(existing), ...asList(added)];
 }
 
 // Add one base64 payload attachment to a compose tab. The messenger.compose
