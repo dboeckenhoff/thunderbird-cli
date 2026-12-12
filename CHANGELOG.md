@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Added (1.0.5)
+- `tb send-draft <messageId>` — sends a saved draft now, then moves it to Trash. Refuses a message that is not in a Drafts folder, and refuses when the compose window would send from another address than the draft's. Prints subject and recipients, never the body. The extension route is `POST /drafts/send {messageId}`; it opens the draft with `messenger.compose.beginNew(draftId)` (the compose API has no call that opens a draft as itself, so the draft is removed explicitly after a successful send) and sends it with `sendMessage(tab, {mode: "sendNow"})`. Needs the 2.0.6 extension build. Not exposed as an MCP tool. Versions: CLI and MCP 1.0.5, extension 2.0.6, bridge unchanged at 1.0.2.
+- `npm run build:xpi -- --ws-port <port>` builds an extension that connects to a bridge on another WebSocket port (`dist/thunderbird-cli-<version>-ws<port>.xpi`), so a second Thunderbird with a test profile can run next to the everyday one. The default build still uses 7701.
+
+### Fixed (1.0.5)
+- A compose, reply or forward whose step after opening the compose window fails (an attachment, the added Cc, the save or the send) now closes that window before it returns the error. Before, the window stayed open and a retry opened a second one.
+- `tb compose/reply/forward --send` results now carry the sent message's `headerMessageId`.
+
+### Added (1.0.4)
 - `tb reply --cc <addresses>` — adds Cc recipients to the reply Thunderbird builds (appended to the Cc a reply-all already carries), so the reply keeps its `In-Reply-To`/`References` threading. Needs the 2.0.5 extension build. Versions: CLI and MCP 1.0.4, extension 2.0.5.
 
 ### Known limitation

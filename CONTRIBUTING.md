@@ -44,6 +44,12 @@ node cli/src/cli.js health
 node cli/src/cli.js stats
 ```
 
+To test next to a Thunderbird that already runs the bridge on 7700/7701, use
+other ports for everything: `node bridge/bridge.js --port 7710 --ws-port 7711`,
+`npm run build:xpi -- --ws-port 7711` for the extension (install it into a
+separate profile: `thunderbird -no-remote -profile <dir>`), and
+`TB_BRIDGE_PORT=7710 node cli/src/cli.js ...`.
+
 ### Tests
 
 ```bash

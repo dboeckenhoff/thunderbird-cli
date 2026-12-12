@@ -15,6 +15,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = 19700;
 const WS_PORT = 19701;
 let passed = 0, failed = 0;
+const sendDraftCalls = [];
 
 function handle({ method, path, body }) {
   if (path === "/health") return { status: "ok", version: "2.0.0", thunderbird: true };
@@ -67,6 +68,10 @@ function handle({ method, path, body }) {
     // Echo back what the CLI sent, so tests can verify the reply payload
     cc: body?.cc ?? null, replyAll: body?.replyAll ?? null,
   };
+  if (path === "/drafts/send") {
+    sendDraftCalls.push(body);
+    return { success: true, action: "sent", messageId: body?.messageId, draftRemoved: true };
+  }
   if (path === "/forward") return { success: true, action: body?.send ? "sent" : "draft_saved" };
   if (path === "/stats") return { totalAccounts: 1, totalUnread: 5, totalMessages: 100, accounts: [] };
   if (path === "/recent") return { messages: [], total: 0, since: new Date().toISOString() };
@@ -198,6 +203,7 @@ test("POST /compose send", await httpCall("POST", "/compose", { to: "a@b", body:
 test("POST /compose open", await httpCall("POST", "/compose", { to: "a@b", body: "Hi", open: true }), r => r.action === "draft_opened");
 test("POST /reply", await httpCall("POST", "/reply", { messageId: 1, body: "Thanks" }), r => r.success);
 test("POST /forward", await httpCall("POST", "/forward", { messageId: 1, to: "c@d", body: "FYI" }), r => r.success);
+test("POST /drafts/send", await httpCall("POST", "/drafts/send", { messageId: 7 }), r => r.action === "sent" && r.messageId === 7);
 
 console.log("\n\x1b[1mStats & Recent\x1b[0m");
 test("GET /stats", await httpCall("GET", "/stats"), r => r.totalAccounts === 1);
@@ -285,6 +291,27 @@ console.log("\n\x1b[1mCLI compose --attach (subprocess vs mock bridge)\x1b[0m");
       r.ok === true && r.data?.cc === "c@z, d@w" && r.data?.replyAll === false);
     const r6 = parse(await cliReply(["7", "--body", "Hi"]));
     test("tb reply without --cc sends no Cc", r6, r => r.ok === true && r.data?.cc === null);
+
+    const cliSendDraft = (args) =>
+      new Promise((resolve) => {
+        const child = spawn(process.execPath, [cli, "send-draft", ...args], {
+          env: { ...process.env, TB_BRIDGE_HOST: "127.0.0.1", TB_BRIDGE_PORT: String(PORT) },
+        });
+        let stdout = "", stderr = "";
+        child.stdout.on("data", d => (stdout += d));
+        child.stderr.on("data", d => (stderr += d));
+        child.on("close", code => resolve({ code, stdout, stderr }));
+      });
+    sendDraftCalls.length = 0;
+    const r7 = parse(await cliSendDraft(["7"]));
+    test("tb send-draft <id> posts the id as a number", { r7, calls: sendDraftCalls }, x =>
+      x.r7.ok === true && x.r7.data?.action === "sent" &&
+      JSON.stringify(x.calls) === JSON.stringify([{ messageId: 7 }]));
+    sendDraftCalls.length = 0;
+    const r8 = await cliSendDraft(["seven"]);
+    test("tb send-draft with a non-numeric id fails without calling the bridge",
+      { code: r8.code, out: r8.stdout + r8.stderr, calls: sendDraftCalls.length },
+      x => x.code !== 0 && x.out.includes("INVALID_ARGS") && x.calls === 0);
 
     const r3 = await cliCompose(["--to", "a@b", "--subject", "T", "--body", "Hi", "--attach", pathMod.join(tmpDir, "nope.pdf")]);
     test("tb compose --attach missing file exits 1", { code: r3.code, err: r3.stderr?.slice(0, 120) },

@@ -159,6 +159,9 @@ tb forward <messageId> [options]
   --to <address>           # required
   --body <text>            # additional text
   --draft / --open / --send
+
+tb send-draft <messageId>  # send a saved draft now, then move it to Trash
+                           # refuses a message outside a Drafts folder
 ```
 
 ## Attachments
