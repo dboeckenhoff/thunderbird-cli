@@ -127,6 +127,16 @@ Without the skill, the MCP still works. With it, Claude automatically uses the s
 
 Thunderbird is the source of truth. The CLI never caches or stores email data.
 
+### Who can call the bridge
+
+The bridge listens on `127.0.0.1` only, and since bridge 1.0.6 it also checks who connects:
+
+- **HTTP (7700):** every route except `GET /bridge/status` needs the token the bridge writes at start to `$XDG_RUNTIME_DIR/thunderbird-cli/bridge-<port>.token` (mode `0600`; without `XDG_RUNTIME_DIR` under `~/.local/state/thunderbird-cli/`). `tb` and `tb-mcp` read that file themselves, so they must run as the same user as the bridge. Requests from browser pages (an `Origin` header, `OPTIONS`) and requests with a `Host` other than `127.0.0.1`/`localhost` are refused.
+- **WebSocket (7701):** only a Thunderbird extension origin (`moz-extension://…`), one connection at a time, and on Linux only a process of the same user.
+- A program running as the same user can read the token and use the bridge; the bridge does not protect against that.
+
+Details, including what other local programs can still do and how Docker has to be set up: [SPEC.md → Bridge trust model](SPEC.md#bridge-trust-model).
+
 ## How this compares
 
 | Tool | Credentials | AI-agent ready | Compose / send | Multi-account | Runtime |

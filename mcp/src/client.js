@@ -9,6 +9,7 @@
 import { readFileSync, existsSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
+import { resolveToken } from "./token.js";
 
 const CONFIG_PATHS = [
   join(homedir(), ".config", "thunderbird-cli", "config.json"),
@@ -50,7 +51,8 @@ const BASE_URL = `http://${config.host}:${config.port}`;
 export async function api(method, path, body = null, timeout = 30000) {
   const url = `${BASE_URL}${path}`;
   const headers = { "Content-Type": "application/json" };
-  if (config.authToken) headers["Authorization"] = `Bearer ${config.authToken}`;
+  const token = resolveToken({ port: config.port, configToken: config.authToken });
+  if (token) headers["Authorization"] = `Bearer ${token}`;
   // Tell the bridge how long it should wait for Thunderbird before giving up.
   if (timeout) headers["X-TB-Timeout"] = String(timeout);
 

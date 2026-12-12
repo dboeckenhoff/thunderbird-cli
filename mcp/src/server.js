@@ -9,7 +9,10 @@
  *
  * Usage:
  *   tb-mcp                                # uses defaults
- *   TB_BRIDGE_HOST=host.docker.internal tb-mcp
+ *   TB_BRIDGE_PORT=17700 tb-mcp           # a bridge started with --port 17700
+ *
+ * Reads the bridge token from $XDG_RUNTIME_DIR/thunderbird-cli/bridge-<port>.token
+ * before every request (SPEC.md, "Bridge trust model").
  *
  * Add to Claude Desktop config (claude_desktop_config.json):
  *   {

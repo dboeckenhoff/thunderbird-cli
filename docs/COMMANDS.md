@@ -232,9 +232,9 @@ tb stats --compact
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `TB_BRIDGE_HOST` | `127.0.0.1` | Bridge host (`host.docker.internal` in Docker) |
+| `TB_BRIDGE_HOST` | `127.0.0.1` | Bridge host (`127.0.0.1` or `localhost`; the bridge refuses other `Host` headers) |
 | `TB_BRIDGE_PORT` | `7700` | Bridge HTTP port |
-| `TB_AUTH_TOKEN` | (none) | Auth token for bridge |
+| `TB_AUTH_TOKEN` | (token file) | Bridge token; by default read from `$XDG_RUNTIME_DIR/thunderbird-cli/bridge-<port>.token` |
 
 Config file: `~/.config/thunderbird-cli/config.json`
 

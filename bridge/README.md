@@ -18,6 +18,7 @@ HTTP client (CLI / MCP / curl) ──HTTP→ tb-bridge ──WS→ Thunderbird E
 
 - **Stateless** — each request gets a UUID, response correlated, then forgotten
 - **Localhost-only** — listens on `127.0.0.1` (no external exposure)
+- **Token-protected** — every route except `/bridge/status` needs the token the bridge writes at start to `$XDG_RUNTIME_DIR/thunderbird-cli/bridge-<port>.token` (mode `0600`); browser requests (`Origin` header, `OPTIONS`), foreign `Host` headers and WebSocket clients that are not a Thunderbird extension are refused. See [SPEC.md → Bridge trust model](https://github.com/vitalio-sh/thunderbird-cli/blob/main/SPEC.md#bridge-trust-model)
 - **Auto-reconnect on the extension side** — if Thunderbird restarts, the extension reconnects within 3s
 - **Zero config** — works out of the box with default ports
 
@@ -37,6 +38,7 @@ You should see:
 ```
 [bridge] HTTP server on http://127.0.0.1:7700
 [bridge] WebSocket server on ws://127.0.0.1:7701
+[bridge] Token file: /run/user/1000/thunderbird-cli/bridge-7700.token (read by tb and tb-mcp; never printed)
 [bridge] Waiting for Thunderbird extension to connect...
 ```
 
@@ -55,16 +57,16 @@ nohup tb-bridge > ~/.tb-bridge.log 2>&1 &
 
 ### `GET /bridge/status`
 
-Returns bridge state without requiring the extension. Use this to check the daemon is up.
+Returns bridge state without requiring the extension or the token. Use this to check the daemon is up.
 
 ```bash
 curl http://127.0.0.1:7700/bridge/status
-# {"bridge":"running","extension":"connected","httpPort":7700,"wsPort":7701}
+# {"bridge":"running","extension":"connected"}
 ```
 
 ### Everything else
 
-All other paths get forwarded to the Thunderbird extension via WebSocket and the response is returned as JSON. See [SPEC.md](https://github.com/vitalio-sh/thunderbird-cli/blob/main/SPEC.md) for the full route list (43 routes).
+All other paths need `Authorization: Bearer <token>` (from the token file) and get forwarded to the Thunderbird extension via WebSocket and the response is returned as JSON. See [SPEC.md](https://github.com/vitalio-sh/thunderbird-cli/blob/main/SPEC.md) for the full route list (43 routes).
 
 ## Prerequisites
 

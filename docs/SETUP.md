@@ -11,7 +11,7 @@ Host (macOS):
 
 Docker/Devcontainer:
   AI Agent → tb CLI (HTTP client)
-       ↕ http://host.docker.internal:7700
+       ↕ http://127.0.0.1:7700 (host network, token file mounted)
 ```
 
 Pure WebExtension. No Experiment APIs. Requires Thunderbird 128+.
@@ -106,26 +106,20 @@ tb search "test" --limit 3
 
 ## Docker / Devcontainer Usage
 
-Set the bridge host to reach the host machine:
+The bridge accepts only `Host: 127.0.0.1:<port>` or `localhost:<port>` and needs its token file, so a container must:
+
+- use the host's network (`--network host`, Linux) and keep `TB_BRIDGE_HOST=127.0.0.1`; `host.docker.internal` is refused,
+- see the token file: bind-mount the bridge's token directory and point `XDG_RUNTIME_DIR` at its parent,
+- run as the bridge's uid, because the file is mode `0600`.
 
 ```bash
-export TB_BRIDGE_HOST=host.docker.internal
-tb health
+docker run --rm -i --network host --user "$(id -u)" \
+  -v "$XDG_RUNTIME_DIR/thunderbird-cli:/run/tb/thunderbird-cli:ro" \
+  -e XDG_RUNTIME_DIR=/run/tb -e TB_BRIDGE_HOST=127.0.0.1 \
+  <image> tb health
 ```
 
-Or add to `~/.config/thunderbird-cli/config.json`:
-```json
-{
-  "host": "host.docker.internal",
-  "port": 7700
-}
-```
-
-Or in `.env`:
-```
-TB_BRIDGE_HOST=host.docker.internal
-TB_BRIDGE_PORT=7700
-```
+Background: [SPEC.md → Bridge trust model](../SPEC.md#bridge-trust-model).
 
 ## Configuration
 
@@ -150,13 +144,18 @@ Config file location: `~/.config/thunderbird-cli/config.json`
 Environment variables override config file values:
 - `TB_BRIDGE_HOST` — bridge hostname
 - `TB_BRIDGE_PORT` — bridge HTTP port
-- `TB_AUTH_TOKEN` — auth token
+- `TB_AUTH_TOKEN` — bridge token; overrides the token file the bridge writes at start (`$XDG_RUNTIME_DIR/thunderbird-cli/bridge-<port>.token`)
 
 ## Troubleshooting
 
 ### "Bridge unreachable"
 - Is the bridge running? Check: `curl http://127.0.0.1:7700/bridge/status`
-- In Docker, use `host.docker.internal` instead of `127.0.0.1`
+- In Docker, see "Docker / Devcontainer Usage" above (host network, token file mount)
+
+### "UNAUTHORIZED" / "Missing or wrong bridge token"
+- `tb` did not find the bridge's token file, or found an old one. The error names the path the bridge wrote.
+- Run `tb` as the same user as the bridge, with the same `XDG_RUNTIME_DIR` and the same port. A bridge started from a systemd user unit and a `tb` in your login shell normally share `XDG_RUNTIME_DIR=/run/user/<uid>`.
+- Update `tb`/`tb-mcp` together with the bridge: a 1.0.5 or older `tb` sends no token.
 
 ### "Extension not connected"
 - Is Thunderbird running?

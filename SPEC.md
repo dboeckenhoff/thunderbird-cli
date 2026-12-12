@@ -27,7 +27,7 @@
 │  (Claude Code)      (stdio MCP transport)                   │
 │                                                             │
 └─────────────────────────────────────────────────────────────┘
-         ↕ http://host.docker.internal:7700
+         ↕ http://127.0.0.1:7700 (host network) + token file mount
 ┌─── Docker / Devcontainer ──────────────────────────────────┐
 │  tb CLI / tb-mcp also runnable from container               │
 └─────────────────────────────────────────────────────────────┘
@@ -109,6 +109,38 @@ tb search "invoice" --fields id,from,subject,date,folder
 
 ---
 
+## Bridge trust model
+
+The bridge listens on `127.0.0.1` only (HTTP `7700` for clients, WebSocket `7701` for the extension). Listening on loopback keeps other machines out, but not other local programs: any process on the machine and any page in a local browser can open a connection to `127.0.0.1`. Bridge 1.0.6 therefore checks every connection.
+
+**Who can call the HTTP side.** Every route except `GET /bridge/status` needs `Authorization: Bearer <token>`.
+
+- The bridge creates the token at each start from `crypto.randomBytes(32)` (256 bits) and writes it to `$XDG_RUNTIME_DIR/thunderbird-cli/bridge-<port>.token`. Without `XDG_RUNTIME_DIR` it uses `$XDG_STATE_HOME/thunderbird-cli/` or `~/.local/state/thunderbird-cli/`. The directory is created with mode `0700` and the file with mode `0600`, so only the user who runs the bridge can read it. The bridge deletes the file on exit (SIGINT, SIGTERM, SIGHUP, normal exit); after a crash the next start replaces it. The port in the file name keeps two bridges (say, an everyday one and a test one on `--port 17700`) from overwriting each other's token.
+- `tb` and `tb-mcp` read the file before every request, so a long-running MCP server keeps working after a bridge restart. They look for the file under the same name, so they must run as the same user, with the same `XDG_RUNTIME_DIR` (or state directory) and the same port as the bridge. `TB_AUTH_TOKEN` overrides the file.
+- The bridge compares the token in constant time. A missing or wrong token gets `401` with code `UNAUTHORIZED` and a message naming the file's path, never its content. The bridge never prints or logs the token.
+- `GET /bridge/status` needs no token and answers only `{"bridge":"running","extension":"connected"|"disconnected"}`.
+
+**Browser requests are refused.** The bridge sends no `Access-Control-*` headers, answers `OPTIONS` with `403`, and refuses any request that carries an `Origin` header with `403` (code `FORBIDDEN`). Browsers add `Origin` to cross-origin requests that a page could read the answer of; `tb` and `tb-mcp` never send one. A browser can still send a simple cross-origin `GET` without `Origin` (no-cors mode), but it cannot attach the `Authorization` header to it and cannot read the answer, so the token check stops it.
+
+**DNS rebinding is refused.** The `Host` header must be `127.0.0.1:<port>` or `localhost:<port>`; anything else gets `403`. A web page on a name that its owner points at `127.0.0.1` sends that name as `Host`. This also refuses `host.docker.internal:<port>`; see "Docker" below.
+
+**Who can connect as the extension (WebSocket side).**
+
+- Only a handshake whose `Origin` is `moz-extension://<uuid>` is accepted. Thunderbird sets this header for the extension's background page (a handshake captured from Thunderbird 153.8.0esr sent `Origin: moz-extension://<uuid>`, `Sec-Fetch-Site: cross-site`), and a web page cannot set `Origin` itself (it is a forbidden request header). Pages, `file:` pages (`Origin: null`) and clients without `Origin` get `403`.
+- The uuid cannot be pinned: Mozilla generates it randomly per browser instance ("This ID is randomly generated for every browser instance", MDN, `manifest.json/web_accessible_resources`). So any `moz-extension://` origin is accepted, which includes other extensions installed in a Mozilla browser on the same machine.
+- Only one extension connection at a time. A second handshake while one is connected gets `409`; the connected extension is never replaced. When it disconnects (Thunderbird closes or restarts), the next handshake is accepted again.
+- On Linux the bridge also checks that the connecting process belongs to the same user (owner uid of the client socket in `/proc/net/tcp`) and refuses other users with `403`. Other systems skip this check.
+
+**What a local process can still do.** A non-browser program can send any `Origin` header it likes, so the WebSocket checks stop browsers, not programs.
+
+- A program running as **another user** cannot read the token file, so it cannot call the HTTP side. On Linux it is also refused on the WebSocket side. On macOS and Windows it could still connect to the WebSocket port with a forged `moz-extension://` origin while Thunderbird is not connected, and would then receive the requests that `tb` sends (including message text of drafts being composed) and could answer them.
+- A program running as **the same user** can read the token file and use the bridge like `tb` does. It could also take the WebSocket slot before Thunderbird connects. The bridge does not defend against this: such a program can already read the Thunderbird profile and everything else the user owns.
+- The extension cannot present the token on its WebSocket: a WebExtension has no API to read a file by path (the routes MDN lists, a file picker, drag and drop and native messaging, need the user or a native helper), so closing the same-user and macOS/Windows other-user gaps would need native messaging or a token entered into the extension by hand.
+
+**Docker.** A container must reach the bridge as `127.0.0.1:<port>` (host networking, `--network host` on Linux), must see the token file (bind-mount the token directory and set `XDG_RUNTIME_DIR` inside the container to its parent), and must run as the bridge's uid (`--user "$(id -u)"`) to read a `0600` file. `TB_BRIDGE_HOST=host.docker.internal` is refused by the `Host` check.
+
+---
+
 ## Commands Reference
 
 ### 1. Connection & Status
@@ -121,7 +153,7 @@ Returns: bridge status, extension connection state, Thunderbird version.
 ```bash
 tb bridge-status
 ```
-Returns: bridge-only status (works even if extension disconnected).
+Returns: bridge-only status (works even if extension disconnected, needs no token): `{"bridge":"running","extension":"connected"|"disconnected"}`.
 
 ### 2. Accounts
 
@@ -559,15 +591,17 @@ Config file: `~/.config/thunderbird-cli/config.json`
 ```
 
 Environment variables override config:
-- `TB_BRIDGE_HOST` — bridge host (for Docker: `host.docker.internal`)
+- `TB_BRIDGE_HOST` — bridge host (`127.0.0.1` or `localhost`; the bridge refuses other `Host` headers)
 - `TB_BRIDGE_PORT` — bridge HTTP port
-- `TB_AUTH_TOKEN` — auth token
+- `TB_AUTH_TOKEN` — bridge token; overrides the bridge's token file (see "Bridge trust model")
 
 ### Error Codes
 
 | Code | Meaning |
 |------|---------|
 | `BRIDGE_UNREACHABLE` | Bridge is not running |
+| `UNAUTHORIZED` | Missing or wrong bridge token (HTTP 401); the message names the token file. See "Bridge trust model" |
+| `FORBIDDEN` | Request refused by the bridge (HTTP 403): it carried an `Origin` header, was `OPTIONS`, or had a `Host` other than `127.0.0.1:<port>`/`localhost:<port>` |
 | `EXTENSION_DISCONNECTED` | Thunderbird extension not connected to bridge |
 | `TIMEOUT` | Request to extension timed out (30s) |
 | `NOT_FOUND` | Message/folder/account not found |
@@ -669,7 +703,7 @@ thunderbird-cli/
 
 **In Docker devcontainer (Claude Code development):**
 1. CLI source code mounted or cloned
-2. `TB_BRIDGE_HOST=host.docker.internal` environment variable set
+2. Host networking, the bridge's token directory mounted and the bridge's uid (see "Bridge trust model" → Docker); `host.docker.internal` is refused by the bridge's `Host` check
 3. `node cli/src/cli.js health` to verify connection
 
 ### devcontainer.json (for Claude Code)
@@ -679,8 +713,9 @@ thunderbird-cli/
   "name": "thunderbird-cli",
   "image": "node:22-bookworm",
   "postCreateCommand": "cd /workspace/cli && npm install && cd /workspace/bridge && npm install",
+  "runArgs": ["--network=host"],
   "containerEnv": {
-    "TB_BRIDGE_HOST": "host.docker.internal",
+    "TB_BRIDGE_HOST": "127.0.0.1",
     "TB_BRIDGE_PORT": "7700"
   },
   "mounts": [],

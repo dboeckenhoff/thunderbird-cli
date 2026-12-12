@@ -40,7 +40,7 @@ Node 20+ required. All three packages are ES modules (`"type": "module"`).
 
 - **ES modules** throughout, `"type": "module"` in every `package.json`.
 - **CLI framework:** `commander.js`. Command definitions in `cli/src/cli.js`; HTTP client + formatters in `cli/src/client.js`.
-- **Bridge:** vanilla Node `http` + `ws`. Zero business logic — it's a UUID-correlated proxy. Don't add state.
+- **Bridge:** vanilla Node `http` + `ws`. Zero business logic — it's a UUID-correlated proxy. Don't add state. Its only checks are the trust checks in `bridge/auth.js` (token, Origin, Host, extension origin; see SPEC.md "Bridge trust model"). Its only checks are the trust checks in `bridge/auth.js` (token, Origin, Host, extension origin; see SPEC.md "Bridge trust model").
 - **MCP server:** `@modelcontextprotocol/sdk`. Stdio transport. Reuses `cli/src/client.js` — don't re-implement the HTTP client in `mcp/`.
 - **Extension:** pure WebExtension (`manifest_version: 2`). No Experiment APIs. Compatible with Thunderbird 128+.
 
