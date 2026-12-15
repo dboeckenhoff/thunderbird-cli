@@ -12,6 +12,8 @@ Email is the #1 indirect prompt injection vector for AI agents.
 Unlike web pages (which agents visit by choice), emails arrive
 unsolicited — anyone can send anything to any address.
 
+Access to the bridge itself (who may call it on `127.0.0.1`, where its token lives) is described in [SPEC.md → Bridge trust model](SPEC.md#bridge-trust-model).
+
 ### Attack Scenarios Specific to thunderbird-cli
 
 **Scenario 1: Hidden instruction in HTML email**

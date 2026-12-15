@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security (1.0.6) — update bridge, CLI and MCP server together
+- **Security relevant.** Before 1.0.6 the bridge had no authentication: any local process, and any page open in a browser on the same machine, could call it on `127.0.0.1:7700` and read, compose and send mail through Thunderbird, and any WebSocket client on `7701` was taken as the extension. Bridge 1.0.6 checks who connects (SPEC.md, "Bridge trust model"):
+  - Every HTTP route except `GET /bridge/status` needs `Authorization: Bearer <token>`. The bridge creates the token at start (256 random bits), writes it to `$XDG_RUNTIME_DIR/thunderbird-cli/bridge-<port>.token` (mode `0600`, directory `0700`; fallback `$XDG_STATE_HOME` or `~/.local/state`), removes it on exit and never prints it. A missing or wrong token gets `401` with the new error code `UNAUTHORIZED`, naming the file.
+  - No `Access-Control-*` headers any more. `OPTIONS`, any request with an `Origin` header, and any `Host` other than `127.0.0.1:<port>`/`localhost:<port>` get `403` with the new error code `FORBIDDEN`.
+  - `GET /bridge/status` now answers only `{bridge, extension}` (no ports, no timeout).
+  - The WebSocket accepts only a `moz-extension://` origin, refuses a second connection while the extension is connected (`409`) instead of replacing it, and on Linux refuses a process of another user.
+- `tb` and `tb-mcp` 1.0.6 read the token file before every request and send it. `TB_AUTH_TOKEN` still overrides it.
+- **Install together:** bridge 1.0.6 refuses `tb`/`tb-mcp` 1.0.5 and older (they send no token, `401`); `tb`/`tb-mcp` 1.0.6 work against an old bridge (it ignores the header). Update the CLI and MCP server first, then the bridge. The extension is unchanged (2.0.6) and needs no update.
+- Docker: `TB_BRIDGE_HOST=host.docker.internal` is now refused by the `Host` check; a container needs the host network, the token directory mounted and the bridge's uid (docs/SETUP.md).
+- Versions: bridge, CLI and MCP 1.0.6 (the bridge jumps from 1.0.2 so that the matching pair is easy to see), extension unchanged at 2.0.6.
+
 ### Added (1.0.5)
 - `tb send-draft <messageId>` — sends a saved draft now, then moves it to Trash. Refuses a message that is not in a Drafts folder, and refuses when the compose window would send from another address than the draft's. Prints subject and recipients, never the body. The extension route is `POST /drafts/send {messageId}`; it opens the draft with `messenger.compose.beginNew(draftId)` (the compose API has no call that opens a draft as itself, so the draft is removed explicitly after a successful send) and sends it with `sendMessage(tab, {mode: "sendNow"})`. Needs the 2.0.6 extension build. Not exposed as an MCP tool. Versions: CLI and MCP 1.0.5, extension 2.0.6, bridge unchanged at 1.0.2.
 - `npm run build:xpi -- --ws-port <port>` builds an extension that connects to a bridge on another WebSocket port (`dist/thunderbird-cli-<version>-ws<port>.xpi`), so a second Thunderbird with a test profile can run next to the everyday one. The default build still uses 7701.

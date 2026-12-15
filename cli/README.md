@@ -61,7 +61,7 @@ Full reference: [docs/COMMANDS.md](https://github.com/vitalio-sh/thunderbird-cli
 |---|---|
 | `TB_BRIDGE_HOST` | `127.0.0.1` |
 | `TB_BRIDGE_PORT` | `7700` |
-| `TB_AUTH_TOKEN` | (none) |
+| `TB_AUTH_TOKEN` | read from `$XDG_RUNTIME_DIR/thunderbird-cli/bridge-<port>.token`, which the bridge writes at start |
 
 Config file: `~/.config/thunderbird-cli/config.json`
 

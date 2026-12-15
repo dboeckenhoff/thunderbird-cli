@@ -145,7 +145,7 @@ The MCP server reads these environment variables (set in your Claude Desktop con
 |---|---|---|
 | `TB_BRIDGE_HOST` | `127.0.0.1` | Bridge daemon host |
 | `TB_BRIDGE_PORT` | `7700` | Bridge daemon HTTP port |
-| `TB_AUTH_TOKEN` | (none) | Optional auth token |
+| `TB_AUTH_TOKEN` | (token file) | Bridge token. By default read before every request from `$XDG_RUNTIME_DIR/thunderbird-cli/bridge-<port>.token`, which the bridge writes at start; so `tb-mcp` must run as the bridge's user |
 
 Example with custom bridge host:
 
