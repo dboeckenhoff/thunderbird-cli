@@ -45,6 +45,7 @@ tb reply <messageId> --body "text" --send     # send immediately
 tb compose --to "a@b.com" --subject "Hi" --body "Hello"
 tb compose --to "a@b.com" --body "Hi" --send  # send immediately
 tb forward <messageId> --to "c@d.com"
+tb send-draft <messageId>                     # send a saved draft, then move it to Trash
 
 # Attachments
 tb attachments <messageId>

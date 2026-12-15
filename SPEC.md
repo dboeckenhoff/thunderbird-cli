@@ -400,6 +400,14 @@ tb forward <messageId> [options]
   --draft                  # default
   --open
   --send
+
+# Send a saved draft (POST /drafts/send {messageId})
+tb send-draft <messageId>
+# Opens the draft with compose.beginNew(draftId), refuses when it is not in a
+# Drafts folder or would be sent from another address than the draft's, sends
+# it with sendMessage(tab, {mode: "sendNow"}), then moves the draft to Trash.
+# Returns: {action: "sent", headerMessageId, messageId, subject, author,
+#           recipients, ccList, bccList, draftRemoved[, draftRemoveError]}
 ```
 
 ### 13. Attachments

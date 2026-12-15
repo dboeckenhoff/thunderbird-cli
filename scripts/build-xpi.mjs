@@ -3,8 +3,9 @@
 /**
  * Build thunderbird-cli.xpi from extension/ directory.
  *
- * Usage: npm run build:xpi
+ * Usage: npm run build:xpi [-- --ws-port <port>]
  * Output: dist/thunderbird-cli-<version>.xpi
+ *         dist/thunderbird-cli-<version>-ws<port>.xpi with --ws-port other than 7701
  *
  * The .xpi file is a standard ZIP with manifest.json at the root.
  * Ready for submission to addons.thunderbird.net for signing.
@@ -15,11 +16,13 @@ import { readFileSync, mkdirSync, existsSync, statSync } from "fs";
 import { join, dirname, relative } from "path";
 import { fileURLToPath } from "url";
 import { readdirSync } from "fs";
+import { withWsPort, parseWsPortArg, DEFAULT_WS_PORT } from "./ws-port.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, "..");
 const EXT_DIR = join(REPO_ROOT, "extension");
 const DIST_DIR = join(REPO_ROOT, "dist");
+const WS_PORT = parseWsPortArg(process.argv);
 
 // ─── Load manifest ─────────────────────────────────────────────────
 
@@ -43,6 +46,7 @@ console.log(
   `  min Thunderbird:  ${manifest.browser_specific_settings?.gecko?.strict_min_version || "unknown"}`
 );
 console.log(`  permissions:      ${(manifest.permissions || []).length} listed`);
+console.log(`  bridge ws port:   ${WS_PORT}`);
 
 // ─── Collect files ─────────────────────────────────────────────────
 
@@ -81,12 +85,16 @@ if (!files.some((f) => f.rel === "manifest.json")) {
 
 if (!existsSync(DIST_DIR)) mkdirSync(DIST_DIR, { recursive: true });
 
-const xpiName = `thunderbird-cli-${version}.xpi`;
+const portSuffix = WS_PORT === DEFAULT_WS_PORT ? "" : `-ws${WS_PORT}`;
+const xpiName = `thunderbird-cli-${version}${portSuffix}.xpi`;
 const xpiPath = join(DIST_DIR, xpiName);
 
 const zip = new AdmZip();
 for (const f of files) {
-  const data = readFileSync(f.path);
+  let data = readFileSync(f.path);
+  if (f.rel === "src/background.js") {
+    data = Buffer.from(withWsPort(data.toString("utf-8"), WS_PORT), "utf-8");
+  }
   // Use forward-slash path separators (ZIP standard)
   const zipPath = f.rel.replace(/\\/g, "/");
   // Place files at the ZIP root (no leading directory)

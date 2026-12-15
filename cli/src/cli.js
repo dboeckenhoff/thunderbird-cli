@@ -632,6 +632,20 @@ program
     output(data, g.format, getOutputOpts(g));
   }));
 
+// ─── Send a saved draft ───────────────────────────────────────────────
+
+program
+  .command("send-draft <messageId>")
+  .description("Send a saved draft now, then move it to Trash (refuses a message outside a Drafts folder)")
+  .action(run(async (messageId) => {
+    const g = program.opts();
+    if (!/^\d+$/.test(messageId)) {
+      throw Object.assign(new Error(`messageId must be a number, got ${messageId}`), { code: "INVALID_ARGS" });
+    }
+    const data = await api("POST", "/drafts/send", { messageId: parseInt(messageId) }, getTimeout(g));
+    output(data, g.format, getOutputOpts(g));
+  }));
+
 // ─── Attachments ──────────────────────────────────────────────────────
 
 program
