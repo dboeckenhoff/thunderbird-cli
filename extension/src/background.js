@@ -342,7 +342,7 @@ async function handleRequest({ method, path, body }) {
     const msg = await messenger.messages.get(msgId);
     const full = await messenger.messages.getFull(msgId);
     const parts = extractParts(full);
-    return { ...formatMessage(msg), parts };
+    return { ...formatMessage(msg), headers: authHeaders(full), parts };
   }
 
   // Check download state
@@ -469,7 +469,7 @@ async function handleRequest({ method, path, body }) {
     const msg = await messenger.messages.get(msgId);
     if (!msg) return { error: "Message not found" };
     const full = await messenger.messages.getFull(msgId);
-    return { ...formatMessage(msg), parts: extractParts(full) };
+    return { ...formatMessage(msg), headers: authHeaders(full), parts: extractParts(full) };
   }
 
   // ─── Tags ───────────────────────────────────────────────────────
@@ -866,6 +866,17 @@ function base64ToUint8Array(b64) {
   const out = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
   return out;
+}
+
+// Inlined from extension/src/auth-headers.js (unit-tested there, and the test
+// fails when this copy differs); keep in sync.
+function authHeaders(full) {
+  const values = full?.headers?.["authentication-results"];
+  return {
+    "authentication-results": Array.isArray(values)
+      ? values.filter((value) => typeof value === "string")
+      : [],
+  };
 }
 
 // Inlined from extension/src/recipient-utils.js (unit-tested there); keep in sync.

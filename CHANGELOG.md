@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (extension 2.0.7)
+- `tb read` and `tb read --full` return `headers: {"authentication-results": [...]}`, the receiving servers' Authentication-Results values, top-most first. A reader can now tell whether a sender passed DKIM or DMARC; before, no header left the extension, so every sender looked unauthenticated (dotagents#1129). Only the extension changes; the bridge, CLI and MCP server pass the field through unchanged.
+
 ### Security (1.0.6) — update bridge, CLI and MCP server together
 - **Security relevant.** Before 1.0.6 the bridge had no authentication: any local process, and any page open in a browser on the same machine, could call it on `127.0.0.1:7700` and read, compose and send mail through Thunderbird, and any WebSocket client on `7701` was taken as the extension. Bridge 1.0.6 checks who connects (SPEC.md, "Bridge trust model"):
   - Every HTTP route except `GET /bridge/status` needs `Authorization: Bearer <token>`. The bridge creates the token at start (256 random bits), writes it to `$XDG_RUNTIME_DIR/thunderbird-cli/bridge-<port>.token` (mode `0600`, directory `0700`; fallback `$XDG_STATE_HOME` or `~/.local/state`), removes it on exit and never prints it. A missing or wrong token gets `401` with the new error code `UNAUTHORIZED`, naming the file.

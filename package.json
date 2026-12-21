@@ -10,7 +10,7 @@
     "mcp"
   ],
   "scripts": {
-    "test": "node test/quick-test.mjs && node test/attachment-utils.test.mjs && node test/recipient-utils.test.mjs && node test/ws-port.test.mjs && node test/compose-utils.test.mjs && node test/bridge-auth.test.mjs && node test/client-token.test.mjs",
+    "test": "node test/quick-test.mjs && node test/attachment-utils.test.mjs && node test/recipient-utils.test.mjs && node test/ws-port.test.mjs && node test/compose-utils.test.mjs && node test/bridge-auth.test.mjs && node test/client-token.test.mjs && node test/auth-headers.test.mjs",
     "test:mcp": "node test/mcp-test.mjs",
     "bridge": "node bridge/bridge.js",
     "tb": "node cli/src/cli.js",
