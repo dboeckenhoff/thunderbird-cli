@@ -273,6 +273,11 @@ tb read <messageId> --body-only
 # Returns: just the text body string, no JSON wrapper
 ```
 
+`tb read` and `tb read --full` also return `headers: {"authentication-results": [...]}`: the
+receiving servers' `Authentication-Results` values, top-most first, and no other raw header. A
+reader that trusts some senders checks there whether the From address passed DKIM or DMARC,
+since the From header alone can be forged.
+
 #### Body Extraction Logic
 
 Emails have wildly different formats. The CLI must normalize them:
