@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (extension 2.0.8)
+- `headers` of `tb read` and `tb read --full` also carries `x-ms-exchange-organization-authas` (Exchange's mark for mail of its own organization, for servers that write no Authentication-Results) and `received-by` (the server named in the first Received header). A mark is worth something only with a server you know: Exchange removes the header from outside mail, other servers pass a forged one on.
+
 ### Added (extension 2.0.7)
 - `tb read` and `tb read --full` return `headers: {"authentication-results": [...]}`, the receiving servers' Authentication-Results values, top-most first. A reader can now tell whether a sender passed DKIM or DMARC; before, no header left the extension, so every sender looked unauthenticated (dotagents#1129). Only the extension changes; the bridge, CLI and MCP server pass the field through unchanged.
 

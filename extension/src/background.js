@@ -871,11 +871,22 @@ function base64ToUint8Array(b64) {
 // Inlined from extension/src/auth-headers.js (unit-tested there, and the test
 // fails when this copy differs); keep in sync.
 function authHeaders(full) {
-  const values = full?.headers?.["authentication-results"];
+  const values = (name) => {
+    const found = full?.headers?.[name];
+    return Array.isArray(found) ? found.filter((value) => typeof value === "string") : [];
+  };
+  // The first Received header is the last server's own. Its comments go first: they repeat what the
+  // sending side called itself, which could read `by <a trusted server>`.
+  let received = values("received").slice(0, 1).join("");
+  for (let before = ""; before !== received;) {
+    before = received;
+    received = received.replace(/\([^()]*\)/g, " ");
+  }
+  const server = /^\s*(?:from\s+\S+\s+)?by\s+([A-Za-z0-9.-]+)/i.exec(received);
   return {
-    "authentication-results": Array.isArray(values)
-      ? values.filter((value) => typeof value === "string")
-      : [],
+    "authentication-results": values("authentication-results"),
+    "x-ms-exchange-organization-authas": values("x-ms-exchange-organization-authas"),
+    "received-by": server ? [server[1].toLowerCase()] : [],
   };
 }
 
